@@ -55,7 +55,13 @@ jobs:
           KEYSTORE_B64: ${{ secrets.KEYSTORE_BASE64 }}
         run: |
           if [ -n "$KEYSTORE_B64" ]; then
-            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/zufx.jks"
+            # Buang spasi, baris baru, dan karakter selain base64 (jaga-jaga salah tempel).
+            CLEAN=$(printf '%s' "$KEYSTORE_B64" | tr -cd 'A-Za-z0-9+/=')
+            echo "Panjang Secret setelah dibersihkan: ${#CLEAN} karakter (seharusnya 3484)."
+            if ! printf '%s' "$CLEAN" | base64 -d > "$RUNNER_TEMP/zufx.jks" 2>/dev/null; then
+              echo "::error::KEYSTORE_BASE64 rusak/terpotong. Hapus Secret itu lalu isi ulang dengan isi berkas zufx_base64_satu_baris.txt."
+              exit 1
+            fi
             echo "KEYSTORE_FILE=$RUNNER_TEMP/zufx.jks" >> "$GITHUB_ENV"
             echo "Kunci tanda tangan sendiri dipakai."
           else
@@ -75,3 +81,4 @@ jobs:
         with:
           name: ZuFX-apk
           path: ${{ steps.loc.outputs.dir }}/app/build/outputs/apk/release/*.apk
+          
