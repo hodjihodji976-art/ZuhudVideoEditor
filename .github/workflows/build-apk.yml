@@ -10,6 +10,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # Jika Anda mengunggah ZuhudVideoEditor.zip ke repository, ZIP akan diekstrak otomatis.
+      # Jika Anda mengunggah file proyek satu per satu, langkah ini langsung memakai folder repository.
       - name: Temukan proyek
         id: loc
         run: |
@@ -34,6 +36,7 @@ jobs:
           distribution: temurin
           java-version: 17
 
+      # Pastikan lisensi dan platform Android 36 tersedia di runner.
       - name: Siapkan Android SDK
         run: |
           SDKM=$(find "$ANDROID_HOME" -name sdkmanager -type f 2>/dev/null | head -n 1)
@@ -46,12 +49,29 @@ jobs:
         with:
           gradle-version: 8.13
 
-      - name: Build debug APK
+      # Kunci tanda tangan sendiri dari GitHub Secrets (jika sudah diisi).
+      - name: Siapkan kunci tanda tangan
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/zufx.jks"
+            echo "KEYSTORE_FILE=$RUNNER_TEMP/zufx.jks" >> "$GITHUB_ENV"
+            echo "Kunci tanda tangan sendiri dipakai."
+          else
+            echo "Secrets belum diisi: memakai kunci debug."
+          fi
+
+      - name: Build APK (release)
         working-directory: ${{ steps.loc.outputs.dir }}
-        run: gradle assembleDebug --stacktrace
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: gradle assembleRelease --stacktrace
 
       - name: Unggah APK
         uses: actions/upload-artifact@v4
         with:
-          name: ZuhudVideoEditor-debug-apk
-          path: ${{ steps.loc.outputs.dir }}/app/build/outputs/apk/debug/*.apk
+          name: ZuFX-apk
+          path: ${{ steps.loc.outputs.dir }}/app/build/outputs/apk/release/*.apk
